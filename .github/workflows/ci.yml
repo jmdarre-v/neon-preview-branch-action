@@ -1,0 +1,59 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: actionlint
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color
+      - name: shellcheck
+        run: shellcheck entrypoint.sh
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test test/*.test.mjs
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start the local Neon and Vercel stand-in
+        run: |
+          node test/mock-server.mjs 8787 &
+          for _ in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 0.5; done
+      - id: preview
+        uses: ./
+        with:
+          hosting: vercel
+          neon-api-key: neon-key
+          neon-project-id: proj-1
+          vercel-token: vercel-token
+          vercel-project-id: prj-v
+          vercel-team-id: team-1
+          event: push
+          git-branch: ci/check
+          neon-api-url: http://127.0.0.1:8787/neon
+          vercel-api-url: http://127.0.0.1:8787/vercel
+      - name: Check the outputs
+        env:
+          BRANCH: ${{ steps.preview.outputs.neon-branch }}
+          CREATED: ${{ steps.preview.outputs.created }}
+          URL: ${{ steps.preview.outputs.database-url }}
+        run: |
+          test "$BRANCH" = "preview/ci-check"
+          test "$CREATED" = "true"
+          case "$URL" in postgresql://*-pooler.*) ;; *) echo "unexpected address"; exit 1 ;; esac

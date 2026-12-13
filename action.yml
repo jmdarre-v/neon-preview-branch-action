@@ -1,0 +1,105 @@
+name: Neon preview branch
+description: A Neon database branch for every git branch, with its own role password, written into your hosting env and removed when the branch is deleted.
+author: Juan Darre
+branding:
+  icon: database
+  color: green
+inputs:
+  hosting:
+    description: Where previews are built, vercel or netlify.
+    required: true
+  neon-api-key:
+    description: Neon API key, best scoped to the one project.
+    required: true
+  neon-project-id:
+    description: The Neon project whose default branch is production.
+    required: true
+  vercel-token:
+    description: Vercel token. Without it the address is not written into Vercel.
+    required: false
+    default: ""
+  vercel-project-id:
+    description: Vercel project id.
+    required: false
+    default: ""
+  vercel-team-id:
+    description: Vercel team id.
+    required: false
+    default: ""
+  netlify-auth-token:
+    description: Netlify token. Without it the address is not written into Netlify.
+    required: false
+    default: ""
+  netlify-site-id:
+    description: Netlify site id.
+    required: false
+    default: ""
+  event:
+    description: push or delete. Defaults to the event that started the workflow.
+    required: false
+    default: ${{ github.event_name }}
+  git-branch:
+    description: The git branch. Defaults to the pushed branch, or the deleted one on delete.
+    required: false
+    default: ${{ github.event_name == 'delete' && github.event.ref || github.ref_name }}
+  git-sha:
+    description: The commit deployed again after the address is written.
+    required: false
+    default: ${{ github.sha }}
+  ref-type:
+    description: On delete, branch or tag. A deleted tag does nothing.
+    required: false
+    default: ${{ github.event.ref_type }}
+  neon-api-url:
+    description: Neon API base URL, for tests.
+    required: false
+    default: https://console.neon.tech/api/v2
+  vercel-api-url:
+    description: Vercel API base URL, for tests.
+    required: false
+    default: https://api.vercel.com
+  netlify-api-url:
+    description: Netlify API base URL, for tests.
+    required: false
+    default: https://api.netlify.com/api/v1
+outputs:
+  neon-branch:
+    description: Name of the Neon branch, preview/ and the git branch slug.
+    value: ${{ steps.run.outputs.neon-branch }}
+  neon-branch-id:
+    description: Id of the Neon branch (push only).
+    value: ${{ steps.run.outputs.neon-branch-id }}
+  created:
+    description: true when this run made the Neon branch (push only).
+    value: ${{ steps.run.outputs.created }}
+  deleted:
+    description: true when this run deleted the Neon branch (delete only).
+    value: ${{ steps.run.outputs.deleted }}
+  database-url:
+    description: Pooled address of the branch, masked in logs (push only).
+    value: ${{ steps.run.outputs.database-url }}
+  database-url-unpooled:
+    description: Direct address of the branch, masked in logs (push only).
+    value: ${{ steps.run.outputs.database-url-unpooled }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        HOSTING: ${{ inputs.hosting }}
+        NEON_API_KEY: ${{ inputs.neon-api-key }}
+        NEON_PROJECT_ID: ${{ inputs.neon-project-id }}
+        VERCEL_TOKEN: ${{ inputs.vercel-token }}
+        VERCEL_PROJECT_ID: ${{ inputs.vercel-project-id }}
+        VERCEL_TEAM_ID: ${{ inputs.vercel-team-id }}
+        NETLIFY_AUTH_TOKEN: ${{ inputs.netlify-auth-token }}
+        NETLIFY_SITE_ID: ${{ inputs.netlify-site-id }}
+        EVENT: ${{ inputs.event }}
+        GIT_BRANCH: ${{ inputs.git-branch }}
+        GIT_SHA: ${{ inputs.git-sha }}
+        REF_TYPE: ${{ inputs.ref-type }}
+        NEON_API_URL: ${{ inputs.neon-api-url }}
+        VERCEL_API_URL: ${{ inputs.vercel-api-url }}
+        NETLIFY_API_URL: ${{ inputs.netlify-api-url }}
+      run: '"$GITHUB_ACTION_PATH/entrypoint.sh"'
